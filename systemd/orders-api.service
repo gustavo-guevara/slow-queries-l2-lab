@@ -1,0 +1,24 @@
+[Unit]
+Description=Orders API (slow-queries L2 lab)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=ordersapi
+WorkingDirectory=/opt/orders-api
+# Small heap on purpose (128 MB) so INC-04 shows an OutOfMemoryError.
+# gc-%%p.log: systemd turns %% into %, and the JVM turns %p into its PID -> one GC log per JVM, so a restart does not overwrite the crashed one.
+# ExitOnOutOfMemoryError: die cleanly and let systemd restart, instead of limping along.
+ExecStart=/usr/bin/java -Xms64m -Xmx128m \
+  -XX:+ExitOnOutOfMemoryError \
+  -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/tmp/orders-api \
+  -Xlog:gc:file=/var/log/orders-api/gc-%%p.log:time,uptime,level,tags:filecount=2,filesize=10m \
+  -cp /opt/orders-api/orders-api.jar:/opt/orders-api/lib/* \
+  com.orders.OrdersApi /opt/orders-api/app.properties
+Restart=on-failure
+RestartSec=3
+SyslogIdentifier=orders-api
+
+[Install]
+WantedBy=multi-user.target
